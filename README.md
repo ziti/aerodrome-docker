@@ -105,7 +105,7 @@ Find a tag's commit with `git ls-remote https://github.com/preston-peterson/aero
 
 ### Automated upgrades
 
-[Renovate](https://docs.renovatebot.com/) checks Aerodrome's GitHub releases once a week (see [renovate.json](renovate.json)) and opens a pull request that changes `AERODROME_REF`, once a release is at least three days old. It also opens grouped pull requests for `requirements.lock`. CI then builds the image, scans it, and runs the integration test, including a check that the running app reports the pinned version. Merge the pull request, then rebuild and redeploy:
+[Renovate](https://docs.renovatebot.com/) checks Aerodrome's GitHub releases once a week (see [renovate.json](renovate.json)) and opens a pull request that changes `AERODROME_REF`, once a release is at least a day old. It also opens grouped pull requests for `requirements.lock`. CI then builds the image, scans it, and runs the integration test, including a check that the running app reports the pinned version. Merge the pull request, then rebuild and redeploy:
 
 ```bash
 docker compose build --pull
@@ -241,6 +241,7 @@ aerodrome-docker/
 │   └── update-lock.sh
 ├── .dockerignore
 ├── .gitignore
+├── .trivyignore
 ├── BACKUP.md
 ├── CLAUDE.md
 ├── Dockerfile
