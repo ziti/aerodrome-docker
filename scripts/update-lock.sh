@@ -20,7 +20,7 @@ docker run --rm \
     --env "AERODROME_REF=$ref" \
     --env "PIP_TOOLS_VERSION=$pip_tools_version" \
     --entrypoint sh \
-    dhi.io/python:3.14-debian13-dev \
+    dhi.io/python:3.15-debian13-dev \
     -c '
         set -eu
         cd /tmp

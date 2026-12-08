@@ -1,7 +1,7 @@
 ARG AERODROME_REF=v3.4.203
 ARG AERODROME_COMMIT=88e2058d17b6708f95b93a5b6c151a3a1cec6610
 
-FROM dhi.io/python:3.14-debian13-dev AS builder
+FROM dhi.io/python:3.15-debian13-dev AS builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -57,7 +57,7 @@ RUN python -m venv /opt/venv \
     && : > /build/volume-seed/.volume-initialized
 
 
-FROM dhi.io/python:3.14-debian13
+FROM dhi.io/python:3.15-debian13
 
 ARG AERODROME_REF
 
