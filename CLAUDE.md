@@ -14,8 +14,9 @@ The image installs only `requirements.lock` (hash-checked). Renovate updates it 
 - Base images come from `dhi.io` (Docker Hardened Images): `docker login dhi.io` first. CI uses secrets `DHI_USERNAME` / `DHI_TOKEN`.
 
 ## CI (`.github/workflows/ci.yml`)
-`validate` (lint, compose, Renovate config) and `integration` (integration test, then a Trivy scan of that image, failing on fixable HIGH/CRITICAL). The integration job fails on fork PRs because it needs the secrets; test them from a branch in this repo. `scheduled-scan.yml` runs a no-cache build and scan weekly; a failed run is the alert. Actions are pinned to SHAs (the repo requires it); Renovate updates them.
+`validate` (lint, compose, Renovate config) and `integration` (integration test, then a Trivy scan of that image, failing on fixable HIGH/CRITICAL not listed in `.trivyignore`). The integration job fails on fork PRs because it needs the secrets; test them from a branch in this repo. `scheduled-scan.yml` runs a no-cache build and scan weekly; a failed run is the alert. Actions are pinned to SHAs (the repo requires it); Renovate updates them.
 
 ## Gotchas
 - Base-image (`dhi.io`) updates are not automated: hosted Renovate can't log in. Bump the tags in `Dockerfile` by hand.
 - Don't use Aerodrome's in-app updater; upgrades are image rebuilds.
+- `.trivyignore` is only for time-boxed exceptions while a base image lags a fix: every entry gets a reason and an `exp:` date. Remove entries once the base image is fixed.
