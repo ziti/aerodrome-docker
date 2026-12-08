@@ -1,0 +1,8 @@
+# Temporary exceptions only. Each entry needs a reason and an exp: date, after
+# which Trivy reports it again. Remove an entry once the base image is fixed.
+
+# OpenSSL QUIC denial of service in the dhi.io/python:3.14-debian13 runtime,
+# which still ships 3.5.9 (fixed in Debian's 3.5.10-1~deb13u1). Aerodrome
+# serves plain HTTP and Python's ssl module doesn't use QUIC.
+CVE-2026-107494 exp:2026-12-22
+CVE-2026-124709 exp:2026-12-22
