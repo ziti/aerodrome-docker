@@ -37,6 +37,7 @@ KNOWN_APP_ENTRIES = {
     "VERSION",
     "config.yaml.example",
     "docs",
+    "faa_years.csv",
     "install.sh",
     "requirements.txt",
     "static",
