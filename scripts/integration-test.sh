@@ -4,6 +4,8 @@ set -eu
 
 project_name="${AERODROME_TEST_PROJECT:-aerodrome-test-${GITHUB_RUN_ID:-local}-$$}"
 export AERODROME_HOST_PORT="${AERODROME_HOST_PORT:-0}"
+upgrade_image="$project_name-aerodrome:upgrade-base"
+upgrade_context=
 
 compose() {
     docker compose --project-name "$project_name" "$@"
@@ -20,6 +22,10 @@ cleanup() {
         diagnostics
     fi
     compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+    if [ -n "$upgrade_context" ]; then
+        docker image rm "$upgrade_image" >/dev/null 2>&1 || true
+        rm -rf -- "$upgrade_context"
+    fi
     exit "$exit_code"
 }
 
@@ -194,50 +200,57 @@ test_image_metadata() {
     fi
 }
 
-previous_release() {
-    pinned=$(sed -n 's/^ARG AERODROME_REF=//p' Dockerfile)
-    git ls-remote --tags --refs https://github.com/preston-peterson/aerodrome.git 'v*' \
-        | sed 's#.*refs/tags/##' \
-        | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-        | { cat; echo "$pinned"; } \
-        | sort -u -V \
-        | grep -B1 -x "$pinned" \
-        | head -n 1
+compose_baseline() {
+    compose -f "$upgrade_context/docker-compose.yml" -f "$upgrade_context/test-image.yml" "$@"
 }
 
-test_upgrade_from_previous_release() {
-    previous=$(previous_release)
-    pinned=$(sed -n 's/^ARG AERODROME_REF=//p' Dockerfile)
-    if [ -z "$previous" ] || [ "$previous" = "$pinned" ]; then
-        echo "Could not find the release before $pinned." >&2
-        return 1
+test_upgrade_from_packaged_release() {
+    baseline=${AERODROME_TEST_UPGRADE_FROM:-HEAD}
+    candidate_pin=$(sed -nE '/^ARG AERODROME_(REF|COMMIT)=/p' Dockerfile)
+    baseline_dockerfile=$(git show "$baseline:Dockerfile")
+    baseline_pin=$(printf '%s\n' "$baseline_dockerfile" | sed -nE '/^ARG AERODROME_(REF|COMMIT)=/p')
+    if [ "$baseline_pin" = "$candidate_pin" ]; then
+        if [ -n "${AERODROME_TEST_UPGRADE_FROM:-}" ]; then
+            echo "Skipping version upgrade: the base and candidate package the same Aerodrome revision."
+            return
+        fi
+        last_bump=$(git log -1 --format=%H -G '^ARG AERODROME_(REF|COMMIT)=' -- Dockerfile)
+        baseline="$last_bump^"
+        baseline_dockerfile=$(git show "$baseline:Dockerfile")
     fi
 
-    echo "Upgrading a volume from $previous to $pinned"
+    previous=$(printf '%s\n' "$baseline_dockerfile" | sed -n 's/^ARG AERODROME_REF=//p')
+    pinned=$(sed -n 's/^ARG AERODROME_REF=//p' Dockerfile)
+    echo "Upgrading a volume from packaged $previous to $pinned"
+    upgrade_context=$(mktemp -d)
+    git archive --output="$upgrade_context/source.tar" "$baseline"
+    tar -xf "$upgrade_context/source.tar" -C "$upgrade_context"
+    rm "$upgrade_context/source.tar"
+    printf 'services:\n  aerodrome:\n    image: %s\n' "$upgrade_image" > "$upgrade_context/test-image.yml"
+
     compose down --volumes --remove-orphans
-    previous_commit=$(git ls-remote https://github.com/preston-peterson/aerodrome.git \
-        "refs/tags/$previous" "refs/tags/$previous^{}" | tail -n 1 | cut -f 1)
-    compose build \
-        --build-arg "AERODROME_REF=$previous" \
-        --build-arg "AERODROME_COMMIT=$previous_commit"
-    compose up --detach --no-build
+    compose_baseline up --detach --build aerodrome
     wait_until_healthy
     assert_running_version "$previous"
     run_check set-receiver 192.0.2.66
+    run_check seed-upgrade-sighting
 
-    compose build
     recreate
     assert_version_matches_pin
     run_check assert-receiver 192.0.2.66
     run_check assert-config-layout
+    run_check assert-upgrade-sighting
     run_check set-receiver 192.0.2.67
     run_check assert-receiver 192.0.2.67
 }
 
 trap cleanup EXIT INT TERM
 
-echo "Building and starting project $project_name"
-compose up --detach --build
+echo "Testing project $project_name"
+if [ "${AERODROME_TEST_SKIP_BUILD:-0}" != 1 ]; then
+    compose build aerodrome
+fi
+compose up --detach --no-build aerodrome
 wait_until_healthy
 
 compose exec --no-TTY aerodrome /opt/venv/bin/python3 -c \
@@ -265,6 +278,6 @@ test_broken_config_recovery
 test_log_trim
 test_compose_hardening
 test_image_metadata
-test_upgrade_from_previous_release
+test_upgrade_from_packaged_release
 
 echo "Integration test passed"

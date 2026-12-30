@@ -7,13 +7,16 @@ Python: `python3 - <command> [args...] < scripts/integration_checks.py`.
 import json
 import os
 import re
+import sqlite3
 import sys
+import time
 import urllib.error
 import urllib.request
 
 BASE_URL = "http://127.0.0.1:8000"
 APP_CONFIG = "/opt/aerodrome/config.yaml"
 DATA_CONFIG = "/data/config.yaml"
+DATABASE = "/data/aircraft_history.db"
 BACKUP_ZIP = "/data/.integration-backup.zip"
 BOUNDARY = "integrationbackupboundary"
 BACKUPS_LINK = "/opt/aerodrome/.backups"
@@ -37,6 +40,7 @@ KNOWN_APP_ENTRIES = {
     "VERSION",
     "config.yaml.example",
     "docs",
+    "faa_types.csv",
     "faa_years.csv",
     "install.sh",
     "requirements.txt",
@@ -169,6 +173,23 @@ def assert_known_app_files():
     )
 
 
+def seed_upgrade_sighting():
+    with sqlite3.connect(DATABASE, timeout=10) as db:
+        db.execute(
+            "INSERT INTO all_sightings (icao, callsign, seen_at) VALUES (?, ?, ?)",
+            ("000000", "CITEST", int(time.time())),
+        )
+
+
+def assert_upgrade_sighting():
+    with sqlite3.connect(f"file:{DATABASE}?mode=ro", uri=True, timeout=10) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM all_sightings WHERE icao = ? AND callsign = ?",
+            ("000000", "CITEST"),
+        ).fetchone()[0]
+    assert count == 1, f"expected one stored test sighting after upgrade, found {count}"
+
+
 def grow_log():
     with open(LOG_FILE, "ab") as log:
         log.truncate(60 * 1024 * 1024)
@@ -217,6 +238,8 @@ COMMANDS = {
     "assert-restore-not-applied": assert_restore_not_applied,
     "assert-backups-on-volume": assert_backups_on_volume,
     "assert-known-app-files": assert_known_app_files,
+    "seed-upgrade-sighting": seed_upgrade_sighting,
+    "assert-upgrade-sighting": assert_upgrade_sighting,
     "grow-log": grow_log,
     "assert-log-trimmed": assert_log_trimmed,
     "break-config": break_config,
