@@ -185,13 +185,13 @@ curl --fail http://localhost:8000/api/ready
 docker compose ps
 ```
 
-The integration test builds the image and starts an isolated Compose project. It checks readiness, runtime pruning, and persistence across a recreate, then tests settings saves, backup and restore, recovery from a broken configuration, log trimming, and an upgrade from the previous Aerodrome release:
+The integration test builds the image and starts an isolated Compose project. It checks readiness, runtime pruning, persistence across a recreate, settings saves, backup and restore, recovery from a broken configuration, and log trimming. The upgrade test builds the previous packaged revision with its own dependency lock and checks that a stored sighting and the receiver settings survive:
 
 ```bash
 ./scripts/integration-test.sh
 ```
 
-The test removes its own temporary project and volume when it finishes. GitHub Actions runs static validation and the integration test. Configure repository secrets named `DHI_USERNAME` and `DHI_TOKEN` so CI can pull the authenticated Docker Hardened Images base images. The integration job fails for pull requests from forks because GitHub does not expose repository secrets to them; a maintainer tests those changes from a branch in this repository.
+The test removes its own temporary project and volume when it finishes. GitHub Actions uses the pull request base or the pre-push commit for the upgrade test and skips that case when the Aerodrome pin matches. To select a different baseline locally, set `AERODROME_TEST_UPGRADE_FROM` to a Git revision. Configure repository secrets named `DHI_USERNAME` and `DHI_TOKEN` so CI can pull the authenticated Docker Hardened Images base images. The integration job fails for pull requests from forks because GitHub does not expose repository secrets to them. A maintainer tests those changes from a branch in this repository.
 
 ## Backups
 
