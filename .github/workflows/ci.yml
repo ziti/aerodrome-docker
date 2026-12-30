@@ -51,6 +51,8 @@ jobs:
   integration:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    env:
+      AERODROME_TEST_PROJECT: aerodrome-ci
     steps:
       # A skipped job counts as passing a required check, so fork PRs fail here
       # instead of merging untested. Their commits can be tested from a branch in
@@ -64,6 +66,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Log in to Docker Hardened Images
@@ -73,17 +76,22 @@ jobs:
           username: ${{ secrets.DHI_USERNAME }}
           password: ${{ secrets.DHI_TOKEN }}
 
+      - name: Build candidate image
+        id: build
+        run: docker compose --project-name "$AERODROME_TEST_PROJECT" build aerodrome
+
       - name: Run integration test
         run: ./scripts/integration-test.sh
         env:
-          AERODROME_TEST_PROJECT: aerodrome-ci
+          AERODROME_TEST_SKIP_BUILD: "1"
+          AERODROME_TEST_UPGRADE_FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
 
-      # Scans the image the test just ran, and reports even when the test failed.
-      - name: Scan tested image for vulnerabilities
-        if: ${{ !cancelled() }}
+      # The upgrade fixture uses its own tag. Scan the candidate even if a test fails.
+      - name: Scan candidate image for vulnerabilities
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: aerodrome-ci-aerodrome:latest
+          image-ref: ${{ env.AERODROME_TEST_PROJECT }}-aerodrome:latest
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
